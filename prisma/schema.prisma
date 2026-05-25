@@ -1,0 +1,59 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// One row per Buffer free account (you have 7).
+// access_token is stored AES-256-GCM encrypted.
+model BufferAccount {
+  id              Int       @id @default(autoincrement())
+  label           String    @unique          // e.g. "acct-1"
+  accessToken     String                     // encrypted
+  organizationId  String
+  status          String    @default("active") // active | cooldown | disabled
+  rateLimit15m    Int       @default(0)
+  rateLimit24h    Int       @default(0)
+  lastResetAt     DateTime  @default(now())
+  createdAt       DateTime  @default(now())
+
+  channels Channel[]
+
+  @@map("buffer_accounts")
+}
+
+// One row per connected social channel (3 per account → up to 21).
+model Channel {
+  id            Int      @id @default(autoincrement())
+  bufferChanId  String   @unique             // Buffer's channel ID
+  service       String                       // facebook | instagram | x | linkedin | ...
+  displayName   String
+  accountId     Int
+  account       BufferAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  createdAt     DateTime @default(now())
+
+  posts ScheduledPost[]
+
+  @@map("channels")
+}
+
+// Mirror of what's been sent to Buffer (so we have one unified queue view).
+model ScheduledPost {
+  id            Int       @id @default(autoincrement())
+  channelId     Int
+  channel       Channel   @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  content       String
+  mediaUrls     Json?
+  dueAt         DateTime
+  bufferPostId  String?                      // ID returned by Buffer after createPost
+  status        String    @default("pending") // pending | sent | failed | cancelled
+  errorMessage  String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@index([status, dueAt])
+  @@map("scheduled_posts")
+}
