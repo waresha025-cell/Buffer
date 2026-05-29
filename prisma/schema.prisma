@@ -17,7 +17,8 @@ model BufferAccount {
   status          String    @default("active") // active | cooldown | disabled
   rateLimit15m    Int       @default(0)
   rateLimit24h    Int       @default(0)
-  lastResetAt     DateTime  @default(now())
+  window15mStart  DateTime  @default(now())  // start of the current 15-min window
+  window24hStart  DateTime  @default(now())  // start of the current 24h window
   createdAt       DateTime  @default(now())
 
   channels Channel[]
@@ -51,6 +52,8 @@ model ScheduledPost {
   bufferPostId  String?                      // ID returned by Buffer after createPost
   status        String    @default("pending") // pending | sent | failed | cancelled
   errorMessage  String?
+  attempts      Int       @default(0)         // how many times we've tried to send it
+  lastTriedAt   DateTime?                      // when the most recent attempt ran
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 

@@ -41,9 +41,27 @@ npm run db:generate
 npm run db:migrate
 
 # 5. Run
-npm run dev          # API
+npm run dev          # API + dashboard
 npm run worker       # retry cron (separate terminal)
 ```
+
+Then open **http://localhost:3000** in your browser, enter your `ADMIN_API_KEY`
+to unlock the dashboard, and manage everything from there.
+
+## Dashboard
+
+A zero-build (vanilla HTML/CSS/JS) dashboard is served by the API itself at `/`:
+
+- **Accounts** — add a Buffer account (label + org id + token) and sync its channels
+- **Channels** — see every connected channel across all accounts
+- **Compose** — write a post, pick a channel, choose a time, and schedule it
+- **Queue** — one unified view of pending / sent / failed posts
+
+The admin key is entered once in the login screen and kept in `localStorage`;
+it is sent as the `x-admin-key` header on every API call. The static assets
+(`/`, `/app.js`, `/styles.css`) are the only routes exempt from the key gate.
+
+> Prefer the API directly? The `curl` examples below still work.
 
 ## Adding your 7 Buffer accounts
 
@@ -106,12 +124,21 @@ src/
 │   └── queue.js
 └── workers/
     └── retryWorker.js        Cron: retry failed posts
+
+public/                       Zero-build dashboard (served at /)
+├── index.html
+├── styles.css
+└── app.js
 ```
 
 ## Status
 
-Skeleton only. Implementations are minimal placeholders that compile & run, but:
-- Rate-limit window resets are TODO
-- Retry worker just logs counts
-- No real auth (admin API key only)
-- No frontend beyond a placeholder HTML page
+Functional end to end:
+- **Dashboard** — add accounts, sync channels, compose & schedule, unified queue view
+- **Rate limiting** — per-account 15-min / 24h sliding windows with automatic resets (`rateLimit.js`)
+- **Retry worker** — re-sends failed posts in place with exponential backoff (5m → 6h cap),
+  up to 5 attempts, then marks them `cancelled` (`workers/retryWorker.js`)
+
+Still worth hardening before public exposure:
+- No real auth (single admin API key only) — fine for personal use, add OAuth/sessions for multi-user
+- Rate-limit numbers are conservative guesses; tune `LIMITS` in `rateLimit.js` to what you observe
